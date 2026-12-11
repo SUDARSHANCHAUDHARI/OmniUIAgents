@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { IPC, type CliEvent, type CliStartRequest } from '../src/shared/ipc'
@@ -25,6 +25,21 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
     },
+  })
+
+  // The preload exposes CLI spawn + the key store to whatever page this window shows,
+  // so never let a link in model output replace the app page. Open http(s) in the browser.
+  const openExternal = (url: string) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+  }
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url === win.webContents.getURL()) return
+    event.preventDefault()
+    openExternal(url)
   })
 
   const devUrl = process.env.VITE_DEV_SERVER_URL

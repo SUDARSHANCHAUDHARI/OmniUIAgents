@@ -12,6 +12,9 @@ const AGENTS: { id: CliAgentId; name: string; bin: string }[] = [
 
 const running = new Map<string, ChildProcess>()
 
+/** Model names (sonnet, provider/model:tag) and session ids. Never a leading "-". */
+const SAFE_ARG = /^[A-Za-z0-9][\w.:/@-]*$/
+
 async function env(): Promise<NodeJS.ProcessEnv> {
   return { ...process.env, PATH: await resolveShellPath() }
 }
@@ -56,6 +59,12 @@ export async function runAgent(
   userDataDir: string,
   emit: (e: CliEvent) => void,
 ): Promise<void> {
+  // model/sessionRef go straight into argv: a value starting with "-" would be read as a CLI flag.
+  const badArg = [req.model, req.sessionRef].find((v) => v && !SAFE_ARG.test(v))
+  if (!AGENTS.some((a) => a.id === req.agentId) || badArg !== undefined) {
+    emit({ runId: req.runId, type: 'error', message: 'Invalid agent, model or session id' })
+    return
+  }
   const cwd = workspaceDir(userDataDir)
   const e = await env()
   const { bin, args } = buildCommand(req)
@@ -153,7 +162,9 @@ export function cancelRun(runId: string): void {
 
 // --- command construction ------------------------------------------------
 
-function buildCommand(req: CliStartRequest): { bin: string; args: string[] } {
+function buildCommand(r: CliStartRequest): { bin: string; args: string[] } {
+  // A prompt like "-v why" would parse as a flag; a leading space keeps it positional.
+  const req = r.prompt.startsWith('-') ? { ...r, prompt: ` ${r.prompt}` } : r
   if (req.agentId === 'claude') {
     const args = [
       '-p',
