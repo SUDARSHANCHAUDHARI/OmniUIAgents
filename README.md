@@ -1,5 +1,7 @@
 # OmniUIAgents
 
+**Live:** https://omniuiagents-ai.sudarshantechlabs.com
+
 A local multi-agent AI hub. Chat with AI through two paths:
 
 - **Path 1 — Direct API (BYOK):** paste your own Anthropic or OpenAI key, or point at a keyless local **Ollama** server; calls go straight to the provider. Works in the **browser and desktop**. Keys stay on your device.
